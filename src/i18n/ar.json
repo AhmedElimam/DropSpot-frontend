@@ -2931,6 +2931,9 @@
     "venue_assistants": "مساعدو هذا المكان"
   },
   "course_ui": {
+    "capacity_hint": "فيه {{n}} طالب دلوقتي. سيبها فاضية لو مفيش حد.",
+    "capacity_none": "من غير حد",
+    "capacity_unit": "طالب",
     "private_section": "نوع الحضور",
     "private_label": "درس خصوصي — بدون تسجيل حضور",
     "private_off_hint": "المقرر العادي: كارنيه وتسجيل حضور وغياب تلقائي.",

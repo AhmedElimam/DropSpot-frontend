@@ -18,6 +18,7 @@ import { useCourseDetail, useUpdateCourseSettings, useUpdateCourseLocation, useR
 import { getCourseFormOptions } from '@/api/courses';
 import { useTeacherOnboarding } from '@/hooks/useTeacherOnboarding';
 import { formatNumber } from '@/utils/format';
+import { getFriendlyErrorMessage } from '@/utils/errors';
 import { Surface } from '@/ui/surfaces';
 import type { CourseSchedule } from '@/api/courses';
 
@@ -52,6 +53,7 @@ export default function CourseDetailScreen() {
   const [privateLesson, setPrivateLesson] = useState(false);
   const [sheetDefault, setSheetDefault] = useState(false);
   const [sheetMax, setSheetMax] = useState('');
+  const [capacity, setCapacity] = useState('');
   const [perCycle, setPerCycle] = useState<number | null>(null);
   const [cyclePrice, setCyclePrice] = useState('');
   const [bookletPrice, setBookletPrice] = useState('');
@@ -74,6 +76,7 @@ export default function CourseDetailScreen() {
       setPrivateLesson(course.attendance_mode === 'none');
       setSheetDefault(course.sheet_expected_by_default);
       setSheetMax(course.sheet_max_mark != null ? String(course.sheet_max_mark) : '');
+      setCapacity(course.capacity != null ? String(course.capacity) : '');
       setPerCycle(course.sessions_per_billing_cycle);
       setCyclePrice(course.cycle_price != null ? String(course.cycle_price) : '');
       setBookletPrice(course.booklet_price != null ? String(course.booklet_price) : '');
@@ -101,10 +104,13 @@ export default function CourseDetailScreen() {
         cycle_price: cyclePrice.trim() ? Number(cyclePrice.trim()) : null,
         booklet_price: hasBooklet && bookletPrice.trim() ? Number(bookletPrice.trim()) : null,
         booking_price: hasBooking && !bookletIsDownPayment && bookingPrice.trim() ? Number(bookingPrice.trim()) : null,
+        // Only when the server sent it: an older server's page must never clear the course's seats.
+        ...(course?.capacity !== undefined ? { capacity: capacity.trim() && Number(capacity.trim()) > 0 ? Number(capacity.trim()) : null } : {}),
       },
       {
         onSuccess: () => Alert.alert(t('teacher.course_saved')),
-        onError: () => Alert.alert(t('common.error'), t('teacher.course_save_failed')),
+        // The server's own words when it says why (e.g. seats below the students already in it).
+        onError: (e) => Alert.alert(t('common.error'), getFriendlyErrorMessage(e) || t('teacher.course_save_failed')),
       },
     );
   };
@@ -260,6 +266,11 @@ export default function CourseDetailScreen() {
             <Field label={t('teacher.sheet_max_label')} hint={t('form_ui.optional')}>
               <NumberInput value={sheetMax} onChangeText={setSheetMax} decimals placeholder={t('teacher.optional')} />
             </Field>
+            {course.capacity !== undefined ? (
+              <Field label={t('teacher.capacity')} hint={t('course_ui.capacity_hint', { n: formatNumber(course.students_count) })}>
+                <NumberInput value={capacity} onChangeText={setCapacity} placeholder={t('course_ui.capacity_none')} maxLength={4} suffix={t('course_ui.capacity_unit')} />
+              </Field>
+            ) : null}
           </FormCard>
           </Surface>
 

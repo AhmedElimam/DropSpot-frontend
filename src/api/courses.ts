@@ -62,6 +62,8 @@ export interface CourseDetail {
   name: string;
   grade_name: string | null;
   students_count: number;
+  /** The course's seats; null = no limit. Older servers omit it. */
+  capacity?: number | null;
   // Settings
   radius_horizontal_meters: number;
   allow_session_swap: boolean;
@@ -123,6 +125,8 @@ export interface CourseSettingsPayload {
   cycle_price?: number | null;
   booklet_price?: number | null;
   booking_price?: number | null;
+  /** The course's seats. null = no limit; omit to leave unchanged. Never below the students it holds. */
+  capacity?: number | null;
   /** Optional venue. Send null to clear; omit to leave unchanged. */
   teacher_location_id?: string | number | null;
 }
