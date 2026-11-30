@@ -23,7 +23,7 @@ import { getInvitationOptions } from '@/api/invitation';
 import { EnrollmentTermsSheet, useEnrollmentTerms } from '@/components/teacher/EnrollmentTermsSheet';
 import { useTranslation } from 'react-i18next';
 import { isQueued } from '@/api/offlineQueue';
-import { recordStudent, lookupRecordPhone, type DedupeMatch, type RecordStudentPayload, type ParentRelationship, type ExistingStudentOffer, type RecordLookup, type LookupChild, getParentHint, type ParentHint } from '@/api/studentRecord';
+import { recordStudent, lookupRecordPhone, type DedupeMatch, type RecordStudentPayload, type ParentRelationship, type ExistingStudentOffer, type RecordLookup, type LookupChild, getParentHint, type ParentHint, type RelationQuestion, type SiblingRelation } from '@/api/studentRecord';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { Surface } from '@/ui/surfaces';
 
@@ -61,7 +61,10 @@ export default function RecordStudent() {
   const [saving, setSaving] = useState(false);
   const [count, setCount] = useState(0);
   const [flash, setFlash] = useState<string | null>(null);
-  const [dedupe, setDedupe] = useState<{ matches: DedupeMatch[]; payload: RecordStudentPayload } | null>(null);
+  const [dedupe, setDedupe] = useState<{ matches: DedupeMatch[]; payload: RecordStudentPayload; question: RelationQuestion | null } | null>(null);
+  // «طالب مختلف» opens the relation question inside the same popup (2026-11-30).
+  const [askRelation, setAskRelation] = useState(false);
+  const closeDedupe = () => { setDedupe(null); setAskRelation(false); };
   // QR-style popup: the entered student phone already exists in the system.
   const [ownStudent, setOwnStudent] = useState<ExistingStudentOffer | null>(null);
   // Names added in this batch, newest first (the page clears its fields after each one).
@@ -164,6 +167,8 @@ export default function RecordStudent() {
     withoutStudentPhone?: boolean; acceptGrade?: boolean; parentPhone?: string; allowSameName?: boolean;
     /** «سجّله على نفس الرقم»: the typed number is a brother's — share it (a switcher in his app). */
     sharePhone?: boolean;
+    /** The answer to «يقربوا لبعض إزاي؟» for a new student on a number that has children. */
+    siblingRelation?: SiblingRelation;
     /** A link straight from the lookup's card: the number it was found by, and nothing typed. */
     via?: { student_phone?: string; parent_phone?: string; name: string };
   };
@@ -187,6 +192,7 @@ export default function RecordStudent() {
       ...(opts.acceptGrade ? { accept_grade_mismatch: true } : {}),
       ...(opts.allowSameName ? { allow_same_name: true } : {}),
       ...(opts.sharePhone ? { share_phone: true } : {}),
+      ...(opts.siblingRelation ? { sibling_relation: opts.siblingRelation } : {}),
     };
     // Read before afterCreated() empties the form.
     const typedFirst = firstName(name);
@@ -194,6 +200,7 @@ export default function RecordStudent() {
     try {
       const res = await recordStudent(payload);
       setDedupe(null);
+      setAskRelation(false);
       setOwnStudent(null);
       track('student_recorded', { via: 'fast', offline: isQueued(res), linked: !isQueued(res) && !!(res as { linked?: boolean }).linked });
       if (isQueued(res)) {
@@ -212,7 +219,8 @@ export default function RecordStudent() {
         // "enroll here" re-posts as a link into the chosen course.
         setOwnStudent(e.response.data.errors?.offer ?? null);
       } else if (isAxiosError(e) && e.response?.status === 409 && e.response.data?.code === 'DEDUPE_REQUIRED') {
-        setDedupe({ matches: e.response.data.errors?.matches ?? [], payload });
+        setDedupe({ matches: e.response.data.errors?.matches ?? [], payload, question: e.response.data.errors?.relation_question ?? null });
+        setAskRelation(false);
       } else if (isAxiosError(e) && e.response?.status === 422 && e.response.data?.code === 'GRADE_MISMATCH') {
         // The server asks a question here — answer it with a real button, not «حسنًا».
         Alert.alert(t('enroll_ui.grade_mismatch_title'), e.response.data?.message ?? '', [
@@ -686,28 +694,74 @@ export default function RecordStudent() {
 
           {/* Dedupe modal — a student with this parent phone already exists */}
           <Surface id="teacher.record_student.dedupe_modal">
-          <Modal visible={dedupe !== null} transparent animationType="fade" onRequestClose={() => setDedupe(null)}>
+          <Modal visible={dedupe !== null} transparent animationType="fade" onRequestClose={closeDedupe}>
             <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: spacing.lg }}>
               <View style={{ backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 17, color: colors.textPrimary, marginBottom: spacing.sm }}>{t('enroll_ui.dedupe_title')}</Text>
-                <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: colors.textSecondary, marginBottom: spacing.md }}>{t('enroll_ui.dedupe_body')}</Text>
-                <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
-                  {(dedupe?.matches ?? []).map((m) => (
-                    <TouchableOpacity key={m.id} onPress={() => submit('link', m.id)} activeOpacity={0.85}
-                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surfaceSunken, borderRadius: radius.lg, padding: spacing.md }}>
-                      <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.textPrimary }}>{m.name}</Text>
-                      <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: colors.brand, marginStart: spacing.sm }}>{t('enroll_ui.link_arrow')}</Text>
+                {askRelation && dedupe?.question ? (
+                  <>
+                    {/* «طالب مختلف» — how is he related to them? The server's words, likeliest first. */}
+                    <Text style={{ fontFamily: fonts.bold, fontSize: 17, color: colors.textPrimary, marginBottom: spacing.sm }}>{dedupe.question.title}</Text>
+                    <Text style={{ fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.textSecondary, marginBottom: spacing.md }}>{dedupe.question.body}</Text>
+                    <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
+                      {dedupe.question.options.map((o, i) => {
+                        const none = o.value === 'none';
+                        return (
+                          <TouchableOpacity
+                            key={o.value}
+                            disabled={saving}
+                            accessibilityRole="button"
+                            activeOpacity={0.85}
+                            onPress={() => {
+                              if (o.value === 'none') {
+                                // Not related: the parent's number is wrong. Back to it; nothing saved.
+                                closeDedupe();
+                                setFlash(t('enroll_ui.relation_check_parent'));
+                                setTimeout(() => setFlash(null), 3500);
+                                return;
+                              }
+                              void submit('new', undefined, { siblingRelation: o.value });
+                            }}
+                            style={{
+                              borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.md, alignItems: 'center',
+                              backgroundColor: none ? 'transparent' : i === 0 ? colors.brand : colors.surfaceSunken,
+                              borderWidth: none ? 1 : 0, borderColor: colors.danger,
+                            }}
+                          >
+                            {saving && i === 0 && !none ? <ActivityIndicator color="#fff" /> : (
+                              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: none ? colors.danger : i === 0 ? '#fff' : colors.textPrimary, textAlign: 'center' }}>{o.label}</Text>
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    <TouchableOpacity onPress={() => setAskRelation(false)} disabled={saving} activeOpacity={0.7} style={{ paddingVertical: spacing.md, alignItems: 'center' }}>
+                      <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary }}>{t('enroll_ui.relation_back')}</Text>
                     </TouchableOpacity>
-                  ))}
-                </View>
-                <Surface id="teacher.record_student.dedupe_modal.create_new">
-                <TouchableOpacity onPress={() => submit('new')} activeOpacity={0.85} style={{ backgroundColor: colors.brand, borderRadius: radius.lg, paddingVertical: spacing.md, alignItems: 'center' }}>
-                  <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: '#fff' }}>{t('enroll_ui.create_new_student')}</Text>
-                </TouchableOpacity>
-                </Surface>
-                <TouchableOpacity onPress={() => setDedupe(null)} activeOpacity={0.7} style={{ paddingVertical: spacing.md, alignItems: 'center' }}>
-                  <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary }}>{t('common.cancel')}</Text>
-                </TouchableOpacity>
+                  </>
+                ) : (
+                  <>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: 17, color: colors.textPrimary, marginBottom: spacing.sm }}>{t('enroll_ui.dedupe_title')}</Text>
+                    <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: colors.textSecondary, marginBottom: spacing.md }}>{t('enroll_ui.dedupe_body')}</Text>
+                    <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
+                      {(dedupe?.matches ?? []).map((m) => (
+                        <TouchableOpacity key={m.id} onPress={() => submit('link', m.id)} activeOpacity={0.85}
+                          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surfaceSunken, borderRadius: radius.lg, padding: spacing.md }}>
+                          <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.textPrimary }}>{m.name}</Text>
+                          <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: colors.brand, marginStart: spacing.sm }}>{t('enroll_ui.link_arrow')}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <Surface id="teacher.record_student.dedupe_modal.create_new">
+                    {/* A different student: ask how he is related first (older servers send no question). */}
+                    <TouchableOpacity onPress={() => (dedupe?.question ? setAskRelation(true) : submit('new'))} activeOpacity={0.85} style={{ backgroundColor: colors.brand, borderRadius: radius.lg, paddingVertical: spacing.md, alignItems: 'center' }}>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: '#fff' }}>{t('enroll_ui.create_new_student')}</Text>
+                    </TouchableOpacity>
+                    </Surface>
+                    <TouchableOpacity onPress={closeDedupe} activeOpacity={0.7} style={{ paddingVertical: spacing.md, alignItems: 'center' }}>
+                      <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary }}>{t('common.cancel')}</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
               </View>
             </View>
           </Modal>

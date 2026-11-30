@@ -33,7 +33,26 @@ export interface RecordStudentPayload extends EnrollmentTermsInput {
    * student app (founder 2026-11-19).
    */
   share_phone?: boolean;
+  /**
+   * How this new student is related to the children already on the parent's number — the
+   * answer to DEDUPE_REQUIRED's `relation_question` (founder 2026-11-30).
+   */
+  sibling_relation?: SiblingRelation;
 }
+
+export type SiblingRelation = 'full_sibling' | 'half_sibling' | 'relative';
+
+/**
+ * DEDUPE_REQUIRED's second step: «طالب مختلف؟ يقرب لهم إزاي؟». Shaped by the names on the
+ * server (same family → siblings first, another family name → relatives first); drawn as given.
+ * The option `none` («مش قرايب») means the parent's number is wrong — nothing is saved.
+ */
+export type RelationQuestion = {
+  kind: 'same_family' | 'different_family' | 'unknown';
+  title: string;
+  body: string;
+  options: { value: SiblingRelation | 'none'; label: string }[];
+};
 
 export interface RecordStudentResult {
   student_id: number;
