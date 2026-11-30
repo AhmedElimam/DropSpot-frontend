@@ -3430,6 +3430,8 @@
     "dedupe_body": "يمكنك ربط الطالب الحالي بهذا المقرر، أو إنشاء طالب جديد.",
     "link_arrow": "ربط ←",
     "create_new_student": "إنشاء طالب جديد",
+    "relation_back": "رجوع",
+    "relation_check_parent": "راجع رقم ولي الأمر — الطالب متسجّلش.",
     "own_already_in_target": "هذا الطالب مسجّل معك بالفعل في «{{course}}».",
     "own_in_other_course": "هذا الطالب مسجّل معك في «{{current}}». هل تريد إضافته إلى «{{course}}»؟",
     "own_in_system": "هذا الطالب مسجّل بالفعل في النظام. هل تريد إضافته إلى «{{course}}»؟",
