@@ -81,6 +81,9 @@ export default function RecordStudent() {
   const [boxNote, setBoxNote] = useState<string | null>(null);
   // The children already on the parent's number, when «طالب جديد» was chosen from them («بنفس الاسم؟»).
   const [siblings, setSiblings] = useState<LookupChild[]>([]);
+  // «أخ/أخت على نفس الرقم» (2026-12-01): the number is a brother's own login and this child has
+  // no phone — recorded on it as a shared profile, with the brother's parent.
+  const [shareWith, setShareWith] = useState<{ name: string; phone: string } | null>(null);
   // One weekly time of the course, or null = the whole course (the default; founder's choice).
   const [addParentPhone, setAddParentPhone] = useState('');
   const [addingParent, setAddingParent] = useState(false);
@@ -95,6 +98,7 @@ export default function RecordStudent() {
     setFound(null);
     setBoxNote(null);
     setSiblings([]);
+    setShareWith(null);
     setAddParentPhone('');
   }
 
@@ -155,6 +159,7 @@ export default function RecordStudent() {
     setParentPhone('');
     setParentName('');
     setRelationship(null);
+    setShareWith(null);
     // Keep the per-course answers (position, دفعة on/off, secures); drop the per-student money.
     terms.resetPerStudent();
     setFlash(note ?? t('enroll_ui.added_count', { count: count + 1 }));
@@ -291,6 +296,7 @@ export default function RecordStudent() {
     setParentName('');
     setRelationship(null);
     setSiblings(kids);
+    setShareWith(null);
     setStep('form');
     setTimeout(() => nameRef.current?.focus(), 250);
   }
@@ -308,7 +314,25 @@ export default function RecordStudent() {
   }
 
   /** «طالب جديد» from a parent's children: if the typed first name is already one of them, ask once. */
+  /**
+   * A brother on the same phone: how are they related? (2026-12-01) Saved with the record, as on
+   * the same-number popup. Cancel keeps the form.
+   */
+  function askRelationThen(owner: string, go: (relation: SiblingRelation) => void) {
+    const typed = firstName(cleanDoorName(name));
+    Alert.alert(t('fast_register.relation_title', { typed, owner: firstName(owner) }), t('fast_register.relation_body'), [
+      { text: t('fast_register.relation_full'), onPress: () => go('full_sibling') },
+      { text: t('fast_register.relation_half'), onPress: () => go('half_sibling') },
+      { text: t('fast_register.relation_relative'), onPress: () => go('relative') },
+      { text: t('common.cancel'), style: 'cancel' },
+    ]);
+  }
+
   function saveForm() {
+    if (shareWith) {
+      askRelationThen(shareWith.name, (rel) => { void submit('new', undefined, { sharePhone: true, siblingRelation: rel }); });
+      return;
+    }
     const first = cleanDoorName(name).split(' ')[0];
     const twin = siblings.find((k) => k.name.trim().split(/\s+/)[0] === first);
     if (!twin) { void submit(); return; }
@@ -487,6 +511,14 @@ export default function RecordStudent() {
                   {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={{ fontFamily: fonts.bold, fontSize: 15.5, color: colors.onPrimary }}>{t('enroll_ui.enroll_in_course', { course: found.student.target_course_name })}</Text>}
                 </TouchableOpacity>
               ) : null}
+              {/* A brother or sister with no phone of their own, on this child's number (2026-12-01). */}
+              <TouchableOpacity
+                onPress={() => { const f = found; openNewForm(f.phone, [], 'student'); setShareWith({ name: f.student.name, phone: f.phone }); }}
+                disabled={saving} activeOpacity={0.85} accessibilityRole="button"
+                style={{ marginTop: spacing.md, alignSelf: 'stretch', minHeight: 50, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.brand, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md }}>
+                <Icon name="add" size={18} color={colors.brand} />
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.brand, textAlign: 'center' }}>{t('fast_register.sibling_on_number', { name: firstName(found.student.name) })}</Text>
+              </TouchableOpacity>
               {found.student.needs_parent ? (
                 // My own student with no parent yet: add the number right here (v2 §12).
                 <View style={{ alignSelf: 'stretch', marginTop: spacing.lg }}>
@@ -670,6 +702,13 @@ export default function RecordStudent() {
           {/* شروط التسجيل — the same sheet every door shows. */}
           <Surface id="teacher.record_student.terms_sheet"><EnrollmentTermsSheet terms={terms} /></Surface>
 
+          {shareWith ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.brandTint, borderWidth: 1, borderColor: colors.brand + '33' }}>
+              <Icon name="kids" size={18} color={colors.brand} />
+              <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.brand }}>{t('fast_register.sibling_on_number_note', { name: shareWith.name })}</Text>
+            </View>
+          ) : null}
+
           {/* Save */}
           <Surface id="teacher.record_student.save_button">
           <TouchableOpacity onPress={saveForm} disabled={!canSubmit} activeOpacity={0.85} accessibilityRole="button"
@@ -819,7 +858,7 @@ export default function RecordStudent() {
                         number of his own and linked to the brother's — same password, and the
                         student app lets them switch. The same student_phone goes back with share_phone. */}
                     <Surface id="teacher.record_student.existing_modal.share_phone">
-                    <TouchableOpacity onPress={() => submit('new', undefined, { sharePhone: true })} activeOpacity={0.85} style={{ marginTop: spacing.lg, backgroundColor: colors.brand, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.md, alignItems: 'center', alignSelf: 'stretch' }}>
+                    <TouchableOpacity onPress={() => { const owner = ownStudent.name; setOwnStudent(null); askRelationThen(owner, (rel) => { void submit('new', undefined, { sharePhone: true, siblingRelation: rel }); }); }} activeOpacity={0.85} style={{ marginTop: spacing.lg, backgroundColor: colors.brand, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.md, alignItems: 'center', alignSelf: 'stretch' }}>
                       <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: '#fff', textAlign: 'center' }}>{t('enroll_ui.other_child_share', { typed: firstName(name), owner: firstName(ownStudent.name) })}</Text>
                     </TouchableOpacity>
                     </Surface>
