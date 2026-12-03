@@ -12,6 +12,11 @@ export type BookingSecures = 'session' | 'booklet' | 'flat';
 export interface EnrollableClass {
   course_id: number;
   course_name: string;
+  /** The course's grade, its size and its seats (2026-12-03) — older servers omit them. */
+  grade_id?: number | null;
+  grade_name?: string | null;
+  enrolled?: number;
+  capacity?: number | null;
   academic_session_id: number;
   slots: EnrollableSlot[];
   // Booking down-payment: the teacher's default + the price bases for prefill.
