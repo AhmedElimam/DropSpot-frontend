@@ -400,21 +400,28 @@ export function StudentProfile({ id, onClose, sheet = false, initialName, heroGe
     enabled: !!transferFor,
   });
 
-  const doTransfer = async (dest: EnrollableClass, acceptGradeMismatch = false) => {
+  const doTransfer = async (dest: EnrollableClass, acceptGradeMismatch = false, acceptFull = false) => {
     if (!transferFor || transferBusy) return;
     setTransferBusy(true);
     try {
-      await transferEnrollment(transferFor.enrollmentId, dest.course_id, acceptGradeMismatch);
+      const res = await transferEnrollment(transferFor.enrollmentId, dest.course_id, acceptGradeMismatch, acceptFull);
       setTransferFor(null);
       refetch();
+      // The month moved with him; say so when its bill changed (2026-12-03).
+      if (res.bill_repriced || res.bill_paid_more) Alert.alert(t('teacher.transfer_done'), res.message ?? '');
     } catch (e: any) {
       const code = e?.response?.data?.code;
       const msg = e?.response?.data?.message;
-      // Cross-grade → confirm, then retry accepting the mismatch (same as enroll).
+      // Cross-grade or a full course → a question, then retry with the answer (2026-12-03).
       if (code === 'GRADE_MISMATCH') {
         Alert.alert(t('teacher.transfer_grade_mismatch_title'), msg || '', [
           { text: t('common.cancel'), style: 'cancel' },
-          { text: t('teacher.transfer_confirm'), onPress: () => doTransfer(dest, true) },
+          { text: t('teacher.transfer_confirm'), onPress: () => doTransfer(dest, true, acceptFull) },
+        ]);
+      } else if (code === 'COURSE_FULL') {
+        Alert.alert(t('teacher.transfer_full_title'), msg || '', [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('teacher.transfer_full_confirm'), onPress: () => doTransfer(dest, acceptGradeMismatch, true) },
         ]);
       } else {
         Alert.alert(t('common.error'), msg || t('teacher.transfer_failed'));
@@ -1399,7 +1406,12 @@ export function StudentProfile({ id, onClose, sheet = false, initialName, heroGe
               <ActivityIndicator color={colors.brand} style={{ marginVertical: spacing.xl }} />
             ) : (
               (() => {
-                const options = destinations.filter((d) => d.course_id !== transferFor?.courseId);
+                // His grade first, then every other grade (a grade saved wrong must not hide the
+                // right course — 2026-12-03); each row says which course it is: grade, groups, size.
+                const own = (d: EnrollableClass) => !!s?.grade_name && d.grade_name === s.grade_name;
+                const options = destinations
+                  .filter((d) => d.course_id !== transferFor?.courseId)
+                  .sort((a, b) => Number(own(b)) - Number(own(a)));
                 if (options.length === 0) {
                   return (
                     <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: colors.textTertiary, textAlign: 'center', marginVertical: spacing.xl }}>
@@ -1417,8 +1429,22 @@ export function StudentProfile({ id, onClose, sheet = false, initialName, heroGe
                         activeOpacity={0.8}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginBottom: spacing.sm, opacity: transferBusy ? 0.6 : 1 }}
                       >
-                        <Icon name="book" size={20} color={colors.brand} />
-                        <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.textPrimary }}>{d.course_name}</Text>
+                        <Icon name="book" size={20} color={own(d) ? colors.brand : colors.textTertiary} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary }}>{d.course_name}</Text>
+                          {d.slots.length ? (
+                            <Text style={{ fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.textSecondary }}>{d.slots.map((x) => x.label).join(' · ')}</Text>
+                          ) : null}
+                          <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: own(d) ? colors.textSecondary : colors.warningText }}>
+                            {[
+                              d.grade_name ? (own(d) ? d.grade_name : t('teacher.transfer_other_grade', { grade: d.grade_name })) : null,
+                              d.enrolled !== undefined
+                                ? (d.capacity ? t('teacher.transfer_size_cap', { n: formatNumber(d.enrolled), cap: formatNumber(d.capacity) }) : t('teacher.transfer_size', { n: formatNumber(d.enrolled) }))
+                                : null,
+                              d.capacity && d.enrolled !== undefined && d.enrolled >= d.capacity ? t('teacher.transfer_full_badge') : null,
+                            ].filter(Boolean).join(' · ')}
+                          </Text>
+                        </View>
                         <Icon name="back" size={18} color={colors.textTertiary} />
                       </TouchableOpacity>
                     ))}

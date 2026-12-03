@@ -34,11 +34,15 @@ export async function transferEnrollment(
   enrollmentId: number,
   toCourseId: number,
   acceptGradeMismatch = false,
-): Promise<void> {
-  await client.post(`/teacher/enrollments/${enrollmentId}/transfer`, {
+  /** «تنقله برضه؟» answered yes to COURSE_FULL (2026-12-03). */
+  acceptFull = false,
+): Promise<{ message?: string; bill_repriced?: boolean; bill_paid_more?: boolean }> {
+  const { data } = await client.post(`/teacher/enrollments/${enrollmentId}/transfer`, {
     to_course_id: toCourseId,
     accept_grade_mismatch: acceptGradeMismatch,
+    ...(acceptFull ? { accept_full: true } : {}),
   });
+  return { message: data?.message, ...(data?.data ?? {}) };
 }
 
 /**
