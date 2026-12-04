@@ -79,6 +79,13 @@ export interface CourseDetail {
   sheet_expected_by_default: boolean;
   sheet_max_mark: number | null;
   sessions_per_billing_cycle: number | null;
+  /** «يوم الفاتورة»: bill every N sessions or on a day of the month. Older servers omit it. */
+  billing_mode?: 'sessions' | 'date';
+  billing_day?: number | null;
+  /** The day families of this course most often pay on (else 1) — offered when switching. */
+  suggested_billing_day?: number;
+  /** YYYY-MM-DD, only on a dated course. */
+  next_billing_date?: string | null;
   cycle_price: number | null;
   booklet_price: number | null;
   booking_price: number | null;
@@ -122,6 +129,9 @@ export interface CourseSettingsPayload {
   sheet_expected_by_default?: boolean;
   sheet_max_mark?: number | null;
   sessions_per_billing_cycle?: number;
+  billing_mode?: 'sessions' | 'date';
+  /** 1–31; a day past the month's end falls on its last day. Required with 'date'. */
+  billing_day?: number | null;
   cycle_price?: number | null;
   booklet_price?: number | null;
   booking_price?: number | null;
