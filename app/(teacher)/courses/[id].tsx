@@ -300,10 +300,19 @@ export default function CourseDetailScreen() {
                 <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary, marginTop: spacing.xs, lineHeight: 18 }}>{t('course_ui.billing_day_hint')}</Text>
               </Field>
             ) : null}
-            <Field label={t(billingMode === 'date' ? 'course_ui.per_month_label' : 'teacher.per_cycle_label')} first={course.billing_mode === undefined}
-              hint={billingMode === 'date' ? t('course_ui.per_month_hint') : undefined}>
+            {billingMode === 'date' ? (
+              <Field label={t('course_ui.per_month_label')}>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.textPrimary, lineHeight: 21 }}>
+                  {course.billing_mode === 'date' && course.sessions_this_month
+                    ? t('course_ui.per_month_counted', { n: formatNumber(course.sessions_this_month) })
+                    : t('course_ui.per_month_auto', { n: formatNumber(Math.max(1, course.weekly_sessions ?? 0) * 4) })}
+                </Text>
+              </Field>
+            ) : (
+            <Field label={t('teacher.per_cycle_label')} first={course.billing_mode === undefined}>
               <Stepper value={perCycle ?? course.min_sessions_per_cycle} min={course.min_sessions_per_cycle} max={course.max_sessions_per_cycle} step={1} onChange={setPerCycle} suffix={t('teacher.sessions_unit')} />
             </Field>
+            )}
             <Field label={t('teacher.cycle_price_label')}>
               <NumberInput value={cyclePrice} onChangeText={setCyclePrice} decimals placeholder={t('teacher.egp')} suffix={t('teacher.egp')} />
             </Field>

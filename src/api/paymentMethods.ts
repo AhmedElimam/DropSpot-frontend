@@ -34,6 +34,18 @@ export interface PaymentMethods {
   booking_bg_color: string | null;
   booking_bg_image_url: string | null;
   booking_font: 'default' | 'cairo' | 'tajawal' | 'amiri';
+  // «يوم الفاتورة» — the teacher's default for every course. Older servers omit these.
+  billing_mode?: 'sessions' | 'date';
+  billing_day?: number | null;
+  suggested_billing_day?: number;
+  billing_courses?: number;
+  billing_courses_dated?: number;
+}
+
+/** «يوم الفاتورة» for every course (and new ones). Returns the server's sentence and the fresh settings. */
+export async function setBillingSchedule(mode: 'sessions' | 'date', day: number | null): Promise<{ message: string; data: PaymentMethods }> {
+  const { data } = await client.post('/teacher/billing-schedule', { billing_mode: mode, billing_day: mode === 'date' ? day : null });
+  return { message: (data.message as string) ?? '', data: (data.data ?? data) as PaymentMethods };
 }
 
 export async function getPaymentMethods(): Promise<PaymentMethods> {
