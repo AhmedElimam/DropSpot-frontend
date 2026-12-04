@@ -23,7 +23,7 @@ const FILES: { key: ExportDataset; icon: IconName }[] = [
 
 /**
  * «تصدير بياناتي» (founder 2026-11-05): everything the teacher has on Dros Spot, as files that
- * open in Excel — one per area, or all of them in one ZIP. Each tap asks for a 10-minute
+ * open in Excel — one sheet per area, or all of them in one workbook. Each tap asks for a 10-minute
  * signed link, downloads it and hands it to the share sheet. Teacher only.
  */
 export default function DataExportScreen() {
@@ -36,9 +36,13 @@ export default function DataExportScreen() {
     setBusy(key);
     try {
       const { url, filename } = await getDataExportUrl(key);
-      await openRemoteFile(url, filename, key === 'all'
-        ? { ext: 'zip', mimeType: 'application/zip', UTI: 'public.zip-archive' }
-        : { ext: 'csv', mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' });
+      // The file's own name says what came back: an Excel workbook, or (an older server) CSV / ZIP.
+      const kind = filename.split('.').pop()?.toLowerCase();
+      await openRemoteFile(url, filename, kind === 'xlsx'
+        ? { ext: 'xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', UTI: 'org.openxmlformats.spreadsheetml.sheet' }
+        : kind === 'zip'
+          ? { ext: 'zip', mimeType: 'application/zip', UTI: 'public.zip-archive' }
+          : { ext: 'csv', mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' });
     } catch (e) {
       Alert.alert(t('common.error'), getFriendlyErrorMessage(e));
     } finally {
