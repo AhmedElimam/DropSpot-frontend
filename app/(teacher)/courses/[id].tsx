@@ -13,11 +13,11 @@ import { SheetModal } from '@/components/ui/SheetModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/SelectField';
-import { FormScreen, FormCard, Field, Input, NumberInput, Stepper, SwitchRow, Banner, DayPicker, TimeRangeRow } from '@/components/ui/Form';
+import { FormScreen, FormCard, Field, Input, NumberInput, Stepper, SwitchRow, Banner, DayPicker, TimeRangeRow, Chips } from '@/components/ui/Form';
 import { useCourseDetail, useUpdateCourseSettings, useUpdateCourseLocation, useRemoveSchedule, useUpdateSchedule, useDeleteCourse, useSetCourseHidden, useSetScheduleHidden } from '@/hooks/useCourses';
 import { getCourseFormOptions } from '@/api/courses';
 import { useTeacherOnboarding } from '@/hooks/useTeacherOnboarding';
-import { formatNumber } from '@/utils/format';
+import { formatNumber, formatDateOnly } from '@/utils/format';
 import { getFriendlyErrorMessage } from '@/utils/errors';
 import { Surface } from '@/ui/surfaces';
 import type { CourseSchedule } from '@/api/courses';
@@ -60,6 +60,9 @@ export default function CourseDetailScreen() {
   const [bookingPrice, setBookingPrice] = useState('');
   const [hasBooklet, setHasBooklet] = useState(false);
   const [hasBooking, setHasBooking] = useState(false);
+  // «يوم الفاتورة»
+  const [billingMode, setBillingMode] = useState<'sessions' | 'date'>('sessions');
+  const [billingDay, setBillingDay] = useState('');
   const [capturing, setCapturing] = useState(false);
   const [seeded, setSeeded] = useState(false);
   // Optional venue — the same list the create form uses; without venues the field is not offered.
@@ -78,6 +81,8 @@ export default function CourseDetailScreen() {
       setSheetMax(course.sheet_max_mark != null ? String(course.sheet_max_mark) : '');
       setCapacity(course.capacity != null ? String(course.capacity) : '');
       setPerCycle(course.sessions_per_billing_cycle);
+      setBillingMode(course.billing_mode === 'date' ? 'date' : 'sessions');
+      setBillingDay(String(course.billing_day ?? course.suggested_billing_day ?? 1));
       setCyclePrice(course.cycle_price != null ? String(course.cycle_price) : '');
       setBookletPrice(course.booklet_price != null ? String(course.booklet_price) : '');
       setBookingPrice(course.booking_price != null ? String(course.booking_price) : '');
@@ -90,6 +95,8 @@ export default function CourseDetailScreen() {
 
   const onSaveSettings = () => {
     if (!name.trim()) { Alert.alert(t('common.error'), t('teacher.course_name_required')); return; }
+    const day = Number(billingDay.trim());
+    if (billingMode === 'date' && !(day >= 1 && day <= 31)) { Alert.alert(t('common.error'), t('course_ui.billing_day_invalid')); return; }
     saveSettings.mutate(
       {
         name: name.trim(),
@@ -101,6 +108,8 @@ export default function CourseDetailScreen() {
         sheet_expected_by_default: sheetDefault,
         sheet_max_mark: sheetMax.trim() ? Number(sheetMax.trim()) : null,
         sessions_per_billing_cycle: perCycle ?? undefined,
+        // Only when the server knows the setting — an older server would ignore it anyway.
+        ...(course?.billing_mode !== undefined ? { billing_mode: billingMode, ...(billingMode === 'date' ? { billing_day: day } : {}) } : {}),
         cycle_price: cyclePrice.trim() ? Number(cyclePrice.trim()) : null,
         booklet_price: hasBooklet && bookletPrice.trim() ? Number(bookletPrice.trim()) : null,
         booking_price: hasBooking && !bookletIsDownPayment && bookingPrice.trim() ? Number(bookingPrice.trim()) : null,
@@ -276,7 +285,23 @@ export default function CourseDetailScreen() {
 
           <Surface id="teacher.course_detail.billing" assistantNeeds="manage_courses">
           <FormCard icon="money" title={t('teacher.billing_section')} tint={colors.success}>
-            <Field label={t('teacher.per_cycle_label')} first>
+            {course.billing_mode !== undefined ? (
+              <Field label={t('course_ui.billing_when')} first>
+                <Chips fill tint={colors.success} value={billingMode} onChange={setBillingMode}
+                  options={[{ key: 'sessions', label: t('course_ui.billing_by_sessions') }, { key: 'date', label: t('course_ui.billing_by_date') }]} />
+              </Field>
+            ) : null}
+            {billingMode === 'date' ? (
+              <Field label={t('course_ui.billing_day_label')}
+                hint={course.billing_mode === 'date' && course.next_billing_date
+                  ? t('course_ui.billing_next', { date: formatDateOnly(course.next_billing_date, { day: 'numeric', month: 'long' }) })
+                  : t('course_ui.billing_day_suggested', { n: formatNumber(course.suggested_billing_day ?? 1) })}>
+                <NumberInput value={billingDay} onChangeText={setBillingDay} maxLength={2} suffix={t('course_ui.billing_day_unit')} />
+                <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary, marginTop: spacing.xs, lineHeight: 18 }}>{t('course_ui.billing_day_hint')}</Text>
+              </Field>
+            ) : null}
+            <Field label={t(billingMode === 'date' ? 'course_ui.per_month_label' : 'teacher.per_cycle_label')} first={course.billing_mode === undefined}
+              hint={billingMode === 'date' ? t('course_ui.per_month_hint') : undefined}>
               <Stepper value={perCycle ?? course.min_sessions_per_cycle} min={course.min_sessions_per_cycle} max={course.max_sessions_per_cycle} step={1} onChange={setPerCycle} suffix={t('teacher.sessions_unit')} />
             </Field>
             <Field label={t('teacher.cycle_price_label')}>
