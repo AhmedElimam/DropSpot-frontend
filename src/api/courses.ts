@@ -86,6 +86,10 @@ export interface CourseDetail {
   suggested_billing_day?: number;
   /** YYYY-MM-DD, only on a dated course. */
   next_billing_date?: string | null;
+  /** Dated course: this billing month's sessions, counted from the groups' days. */
+  sessions_this_month?: number | null;
+  /** Live weekly group slots — for the estimate before the day is saved. */
+  weekly_sessions?: number;
   cycle_price: number | null;
   booklet_price: number | null;
   booking_price: number | null;

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { getPaymentMethods, updatePaymentMethods, type PaymentMethods } from '@/api/paymentMethods';
 import { getFriendlyErrorMessage } from '@/utils/errors';
 import { Surface } from '@/ui/surfaces';
+import { BillingScheduleCard } from '@/components/teacher/BillingScheduleCard';
 
 const VODAFONE_RE = /^01[0125]\d{8}$/;
 
@@ -76,6 +77,11 @@ export default function BillingSettingsScreen() {
             <Text style={{ flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.infoText }}>{t('billing_settings.intro')}</Text>
           </View>
           </Surface>
+
+          {/* «يوم الفاتورة» — saved on its own, for every course. */}
+          {data?.billing_mode !== undefined ? (
+            <Surface id="teacher.billing_settings.schedule_card"><BillingScheduleCard data={data} /></Surface>
+          ) : null}
 
           {/* Vodafone Cash */}
           <Surface id="teacher.billing_settings.vodafone_card">
