@@ -59,6 +59,7 @@ export const CAPABILITIES: ReadonlyArray<{ key: string; where: string }> = [
   { key: 'search', where: 'app/(teacher)/search.tsx' },
   { key: 'survey', where: 'src/components/SurveyModal.tsx' },
   { key: 'billing_schedule', where: 'src/components/teacher/BillingScheduleCard.tsx' },
+  { key: 'unchecked_sessions', where: 'app/(teacher)/unchecked-sessions.tsx' },
 ];
 
 const store = new SQLiteStorage('app-meta');

@@ -35,7 +35,7 @@ import { AttendanceRing } from '@/components/session/AttendanceVisuals';
 import { SessionRosterSheet } from '@/components/session/SessionRosterSheet';
 import { SwipeRow, type SwipeAction } from '@/components/ui/SwipeRow';
 import { SessionNotesSheet } from '@/components/session/SessionNotesSheet';
-import { cancelSession } from '@/api/teacherSessions';
+import { cancelSession, getUncheckedSessions } from '@/api/teacherSessions';
 import { useActiveAbilities, ABILITY } from '@/hooks/useActiveAbilities';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { getCashReconciliation } from '@/api/cash';
@@ -136,7 +136,10 @@ export default function TeacherHome() {
   // «مركز المتابعة» (founder 2026-10-13: it belongs on Home too, with what needs you).
   const resolutionQ = useQuery({ queryKey: ['resolution-summary'], queryFn: getResolutionSummary });
   const terminationCount = resolutionQ.data?.termination_candidates ?? 0;
-  const { refreshing, onRefresh } = usePullRefresh(sessionsQ.refetch, phonesQ.refetch, cashQ.refetch, bookingQ.refetch, actionsQ.refetch, ticketsQ.refetch, complaintsQ.refetch, resolutionQ.refetch, refetchUnread);
+  // «حصص من غير حضور» (2026-12-05): sessions nobody was checked in at, waiting for «اتعملت ولا تعويض».
+  const uncheckedQ = useQuery({ queryKey: ['unchecked-sessions'], queryFn: getUncheckedSessions, enabled: can(ABILITY.CANCEL_SESSIONS), staleTime: 5 * 60_000 });
+  const uncheckedCount = uncheckedQ.data?.length ?? 0;
+  const { refreshing, onRefresh } = usePullRefresh(sessionsQ.refetch, phonesQ.refetch, cashQ.refetch, bookingQ.refetch, actionsQ.refetch, ticketsQ.refetch, complaintsQ.refetch, resolutionQ.refetch, uncheckedQ.refetch, refetchUnread);
   const [addOpen, setAddOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   // Swipe on a session card (founder 2026-10-04): right → left cancels it (after a
@@ -202,6 +205,7 @@ export default function TeacherHome() {
     offlineAttention > 0 && { key: 'sync', icon: (rejected > 0 ? 'error' : 'refresh') as IconName, short: rejected > 0 ? t('connection.rejected') : t('connection.pending'), tone: rejected > 0 ? 'danger' : 'warn', title: pending > 0 ? t('offline.pending_any', { count: pending }) : t('teacher.rejected_title', { count: rejected }), sub: t('teacher.tap_to_reconcile'), badge: offlineAttention, href: '/(teacher)/reconcile' },
     terminationCount > 0 && { key: 'termination', icon: 'warning' as IconName, short: t('home.termination_short'), tone: 'danger', title: t('resolution.termination'), sub: t('home.termination_sub', { count: terminationCount }), badge: terminationCount, href: '/(teacher)/resolution' },
     (phonesQ.data?.count ?? 0) > 0 && { key: 'phones', icon: 'phone' as IconName, short: t('home.phones_title'), tone: 'warn', title: t('home.phones_title'), sub: t('home.phones_sub', { count: phonesQ.data?.count ?? 0 }), badge: phonesQ.data?.count ?? 0, href: '/(teacher)/phone-confirmations' },
+    uncheckedCount > 0 && { key: 'unchecked', icon: 'calendar' as IconName, short: t('unchecked.title'), tone: 'warn', title: t('unchecked.title'), sub: t('unchecked.home_sub', { count: uncheckedCount }), badge: uncheckedCount, href: '/(teacher)/unchecked-sessions' },
     (bookingQ.data?.length ?? 0) > 0 && { key: 'booking', icon: 'bell' as IconName, short: t('booking_requests.title'), tone: 'warn', title: t('booking_requests.title'), sub: t('booking_requests.manage_sub'), badge: bookingQ.data?.length ?? 0, href: '/(teacher)/booking-requests' },
     cashAttention > 0 && { key: 'cash', icon: 'money' as IconName, short: rose.named ? rose.name : t('home.cash_short'), tone: 'warn', title: cashPending ? t('cash.banner_pending', { rose: rose.name }) : rose.title, sub: cashPending ? t('cash.banner_pending_sub', { amount: formatNumber(cashPending.collected, { maximumFractionDigits: 0 }) }) : t('home.cash_attention_sub'), badge: cashAttention, href: '/(teacher)/cash-reconcile' },
     (actionsQ.data?.length ?? 0) > 0 && { key: 'actions', icon: 'eye' as IconName, short: t('home.actions_short'), tone: 'warn', title: t('assistant_actions.title'), sub: t('assistant_actions.manage_sub'), badge: actionsQ.data?.length ?? 0, href: '/(teacher)/assistant-actions' },

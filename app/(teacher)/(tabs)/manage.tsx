@@ -6,6 +6,7 @@ import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
+import { getUncheckedSessions } from '@/api/teacherSessions';
 import { useRose } from '@/hooks/useRose';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fonts } from '@/theme/typography';
@@ -69,7 +70,9 @@ export default function TeacherManage() {
   const cash = useQuery({ queryKey: ['cash-reconciliation'], queryFn: () => getCashReconciliation(), enabled: canCash });
   const phones = usePhoneConfirmations();
   const tickets = useTickets();
-  const { refreshing, onRefresh } = usePullRefresh(insights.refetch, bookingReqs.refetch, assistantActions.refetch, cash.refetch, phones.refetch, tickets.refetch);
+  const unchecked = useQuery({ queryKey: ['unchecked-sessions'], queryFn: getUncheckedSessions, enabled: can(ABILITY.CANCEL_SESSIONS), staleTime: 5 * 60_000 });
+  const uncheckedCount = unchecked.data?.length ?? 0;
+  const { refreshing, onRefresh } = usePullRefresh(insights.refetch, bookingReqs.refetch, assistantActions.refetch, cash.refetch, phones.refetch, tickets.refetch, unchecked.refetch);
 
   const ins = insights.data;
   const pendingReqs = bookingReqs.data?.length ?? 0;
@@ -104,7 +107,7 @@ export default function TeacherManage() {
 
   const counts: Record<Group, number> = {
     students: pendingReqs + phoneCount,
-    schedule: 0,
+    schedule: uncheckedCount,
     money: cashAttention + pendingActions,
     followup: openTickets + pendingComplaints,
   };
@@ -186,6 +189,7 @@ export default function TeacherManage() {
             <Surface id="teacher.manage.row_venues" assistantNeeds="teacher"><HubRow tint={tint} icon="gps" title={t('manage.venues_title')} sub={t('manage.venues_sub')} onPress={() => router.push('/(teacher)/venues' as Href)} /></Surface>
             <Surface id="teacher.manage.row_special_sessions" assistantNeeds="manage_sessions"><HubRow tint={tint} icon="reports" title={t('teacher.special_sessions_title')} sub={t('teacher.special_sessions_sub')} onPress={() => router.push('/(teacher)/exam-create' as Href)} /></Surface>
             {flags?.revise_mode && reviseOn !== false ? <Surface id="teacher.manage.row_revisions" assistantNeeds="teacher"><HubRow tint={tint} icon="book" title={t('teacher.revision_mode_row')} sub={t('teacher.revision_mode_row_sub')} onPress={() => router.push('/(teacher)/revisions' as Href)} /></Surface> : null}
+            <Surface id="teacher.manage.row_unchecked_sessions" assistantNeeds="cancel_sessions"><HubRow tint={tint} icon="calendar" title={t('unchecked.title')} sub={t('unchecked.manage_sub')} badge={uncheckedCount} onPress={() => router.push('/(teacher)/unchecked-sessions' as Href)} /></Surface>
             <Surface id="teacher.manage.row_pause" assistantNeeds="cancel_sessions"><HubRow tint={tint} icon="clock" title={t('teacher.pause_period')} sub={t('teacher.pause_sub')} onPress={() => router.push('/(teacher)/pause' as Href)} /></Surface>
             <Surface id="teacher.manage.row_schedule_merge" assistantNeeds="manage_courses"><HubRow tint={tint} icon="calendar" title={t('teacher.merge_title')} sub={t('teacher.merge_sub')} onPress={() => router.push('/(teacher)/schedule-merge' as Href)} /></Surface>
             {ramadanOn ? <Surface id="teacher.manage.row_schedule_overrides" assistantNeeds="manage_courses"><HubRow tint={tint} icon="clock" title={t('teacher.overrides_title')} sub={t('teacher.overrides_sub')} onPress={() => router.push('/(teacher)/schedule-overrides' as Href)} /></Surface> : null}
