@@ -101,6 +101,8 @@ export const FEATURES: FeatureEntry[] = [
     keywords: ['مراجعة', 'مراجعات', 'ليلة الامتحان', 'زوار', 'revision', 'تصريح ضيف', 'ضيوف', 'guest pass', 'رصد درجات الامتحان'] },
   { id: 'revision_switch', titleKey: 'revision.search_switch', subKey: 'revision.search_switch_sub', area: 'settings', icon: 'book', href: '/(teacher)/settings', assistantNeeds: 'teacher', show: (c) => !!c.flags?.revise_mode,
     keywords: ['وضع المراجعة', 'موسم المراجعة', 'تفعيل المراجعة', 'revision mode', 'revise'] },
+  { id: 'unchecked_sessions', titleKey: 'unchecked.title', subKey: 'unchecked.manage_sub', area: 'sessions', icon: 'calendar', href: '/(teacher)/unchecked-sessions', assistantNeeds: 'cancel_sessions',
+    keywords: ['حصص من غير حضور', 'حصة ملغية', 'اتلغت', 'تعويض', 'حصة تعويض', 'مفيش حضور', 'محدش حضر', 'makeup'] },
   { id: 'pause', titleKey: 'teacher.pause_period', subKey: 'teacher.pause_sub', area: 'sessions', icon: 'clock', href: '/(teacher)/pause', assistantNeeds: 'cancel_sessions',
     keywords: ['اجازة', 'ايقاف', 'وقف الحصص', 'عيد', 'سفر', 'pause', 'holiday'] },
   { id: 'merge', titleKey: 'teacher.merge_title', subKey: 'teacher.merge_sub', area: 'sessions', icon: 'calendar', href: '/(teacher)/schedule-merge', assistantNeeds: 'manage_courses',

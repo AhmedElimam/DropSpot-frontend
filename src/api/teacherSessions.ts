@@ -342,3 +342,37 @@ export async function pauseSessions(from: string, to: string): Promise<{ cancell
   const { data } = await client.post('/teacher/sessions/pause', { from, to });
   return (data.data ?? data) as { cancelled: number };
 }
+
+// ── «حصص من غير حضور» (2026-12-05) ──────────────────────────────────────────
+
+/**
+ * A session nobody was checked in at. `cancelled`: the system cancelled it 12 hours on.
+ * `counted`: an older one from before that rule, still counted as given with everyone absent.
+ */
+export interface UncheckedSession {
+  id: number;
+  course_id: number;
+  course_name: string;
+  scheduled_at: string | null;
+  when: string;
+  state: 'cancelled' | 'counted';
+  students: number;
+  makeup: { id: number; when: string } | null;
+}
+
+export async function getUncheckedSessions(): Promise<UncheckedSession[]> {
+  const { data } = await client.get('/teacher/sessions', { params: { view: 'unchecked' } });
+  return (data?.data ?? []) as UncheckedSession[];
+}
+
+/** held = it happened (back and counted) · not_held = cancel it · dismiss = no makeup needed. */
+export async function answerUncheckedSession(sessionId: number, action: 'held' | 'not_held' | 'dismiss'): Promise<string | null> {
+  const { data } = await client.post(`/teacher/sessions/${sessionId}/no-checkin`, { action });
+  return (data?.message as string) ?? null;
+}
+
+/** «حصة تعويض» on the same group's slot; the families are told. `scheduledAt` = "YYYY-MM-DD HH:mm". */
+export async function createMakeupSession(sessionId: number, scheduledAt: string, durationMinutes?: number): Promise<{ id: number; when: string; message: string | null }> {
+  const { data } = await client.post(`/teacher/sessions/${sessionId}/makeup`, { scheduled_at: scheduledAt, duration_minutes: durationMinutes });
+  return { id: Number(data?.data?.id), when: String(data?.data?.when ?? ''), message: (data?.message as string) ?? null };
+}

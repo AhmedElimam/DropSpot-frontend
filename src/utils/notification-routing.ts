@@ -46,6 +46,12 @@ function teacherRoute(type: string, data: Record<string, unknown> | null | undef
     // ── مدام روز's 11 am «ورقة النهارده»: the day's sessions ──
     case 'rose_briefing':
       return '/(teacher)/sessions';
+    // «حصص من غير حضور» (2026-12-05): the system cancelled a session nobody was checked in at.
+    case 'session_no_checkin':
+      return can('cancel_sessions') || can('manage_sessions') ? '/(teacher)/unchecked-sessions' : '/(teacher)/sessions';
+    // A week with no check-in — the kind reminder opens the sessions, to start at the door.
+    case 'checkin_reminder':
+      return '/(teacher)/sessions';
     // ── complaints («الاعتراضات») ──
     case 'complaint_filed':
     case 'complaint_review':
@@ -171,6 +177,7 @@ function parentRoute(type: string, data: Record<string, unknown> | null | undefi
     case 'left_early':
     case 'grade':
     case 'special_session':
+    case 'session_makeup':
     case 'enrollment_approved':
     case 'enrollment_transfer':
     case 'student_termination':
@@ -230,6 +237,7 @@ function studentRoute(type: string, data: Record<string, unknown> | null | undef
     case 'card_released':
       return '/(student)/order-card';
     case 'special_session':
+    case 'session_makeup':
     case 'booking_request_result':
     case 'parent_unreachable':
       return '/(student)/(tabs)';
