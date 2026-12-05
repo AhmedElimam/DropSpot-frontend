@@ -19,6 +19,7 @@ import { AttendanceRing } from '@/components/session/AttendanceVisuals';
 import { MarkRow, MarksHeader, type SessionKind } from '@/components/session/SessionMarks';
 import { SessionNotesCard } from '@/components/session/SessionNotesCard';
 import { SessionHomeworkCard } from '@/components/session/SessionHomeworkCard';
+import { PreviousSessionSheet } from '@/components/session/PreviousSessionSheet';
 import { HomeworkRateChips, HomeworkRatingBadge, HomeworkStreakBadge, HomeworkSummaryRow } from '@/components/homework/HomeworkChips';
 import type { HomeworkRating } from '@/api/homework';
 import { sessionPhase } from '@/utils/sessionPhase';
@@ -88,6 +89,7 @@ export default function SessionDetailScreen() {
   const [filter, setFilter] = useState<Bucket | null>(null);
   const [search, setSearch] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [previousOpen, setPreviousOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   // «الحضور» = mark who came; «الدرجات» = type every attended student's sheet / exam mark in a row.
   const [modeChoice, setMode] = useState<'attendance' | 'marks'>('attendance');
@@ -435,6 +437,14 @@ export default function SessionDetailScreen() {
               : <Chip label={t('session_ui.upcoming')} bg={colors.onHeroChip} />) : null}
             {s?.is_exam ? <Chip label={t('teacher.type_quiz_exam')} bg={colors.accent} dark /> : null}
           </View>
+          {/* «الحصة اللي فاتت»: last time's note and homework, one tap away. */}
+          {s?.previous_session ? (
+            <Surface id="teacher.session_detail.header.previous_button" ctx={{ session: s }}>
+            <TouchableOpacity onPress={() => setPreviousOpen(true)} accessibilityRole="button" accessibilityLabel={t('previous_session.title')} style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.onHeroChip, justifyContent: 'center', alignItems: 'center' }}>
+              <Icon name="previous" size={20} color={colors.onHero} outline />
+            </TouchableOpacity>
+            </Surface>
+          ) : null}
           {s ? (
             <Surface id="teacher.session_detail.header.settings_button">
             <TouchableOpacity onPress={() => setSettingsOpen(true)} accessibilityRole="button" accessibilityLabel={t('session_ui.settings')} style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.onHeroChip, justifyContent: 'center', alignItems: 'center' }}>
@@ -549,6 +559,7 @@ export default function SessionDetailScreen() {
           its own background and safe-area padding, so the sheet adds none (a transparent
           bottom padding showed as a see-through gap under the card). */}
       <Surface id="teacher.session_detail.settings_sheet" ctx={{ session: s }}>
+      {s?.previous_session ? <PreviousSessionSheet p={s.previous_session} visible={previousOpen} onClose={() => setPreviousOpen(false)} /> : null}
       <SheetModal visible={settingsOpen && !!s} onClose={() => setSettingsOpen(false)} style={{ padding: 0, paddingBottom: 0, backgroundColor: 'transparent' }} handle={false}>
           {s ? (
             <View style={{ backgroundColor: colors.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, paddingBottom: insets.bottom + spacing.lg, gap: spacing.md }}>

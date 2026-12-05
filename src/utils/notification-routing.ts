@@ -66,6 +66,9 @@ function teacherRoute(type: string, data: Record<string, unknown> | null | undef
     case 'left_early':
     // «فيه واجب»: an hour before a session with homework to grade (2026-11-11).
     case 'homework_check_reminder':
+    // The morning's «واجبات النهارده» (one group → its session) and the after-session nudge (2026-12-05).
+    case 'homework_morning_reminder':
+    case 'homework_grade_reminder':
     case 'assistant_checkin_review':
     case 'assistant_session_created':
     case 'assistant_session_cancelled':

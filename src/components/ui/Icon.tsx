@@ -105,6 +105,8 @@ const ICON_MAP = {
   pause: 'pause',
   redo: 'arrow-redo',
   list: 'list',
+  /** «الحصة اللي فاتت»: the previous session's note and homework (2026-12-05). */
+  previous: 'reader',
   // «ادعُ معلّمًا»: the invite row, the link, and the share buttons (founder 2026-11-17).
   gift: 'gift',
   link: 'link',

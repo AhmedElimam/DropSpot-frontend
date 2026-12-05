@@ -150,6 +150,15 @@ export interface SessionDetail {
   homework_previous?: { session_id: string; session_date: string | null } | null;
   /** False on a cancelled session. */
   can_edit_homework?: boolean;
+  /** «الحصة اللي فاتت» (2026-12-05): the group's previous held session — its note to the group and its homework. */
+  previous_session?: {
+    id: string;
+    date: string | null;
+    when: string | null;
+    present_count: number;
+    notes: string | null;
+    homework: string | null;
+  } | null;
   /** Served from the phone's last-known copy because the server could not be reached. */
   offline?: boolean;
   cached_at?: string;
