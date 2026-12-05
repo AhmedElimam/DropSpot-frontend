@@ -42,6 +42,7 @@ export function SessionHomeworkCard({ s, save, saveDue, rateAll }: {
   const due = s.homework_due ?? null;
   const previous = !due && canEdit ? s.homework_previous ?? null : null;
   if (!canEdit && !due) return null;
+  const prominent = !!due && canEdit && !due.same_session && (due.counts.ungraded ?? 0) > 0;
 
   const body = s.homework?.body ?? '';
   const edit = () => { setDraft(body); setEditing('given'); };
@@ -83,13 +84,28 @@ export function SessionHomeworkCard({ s, save, saveDue, rateAll }: {
           </View>
         ) : null}
 
+        {/* «فاكر الواجب؟» (founder 2026-12-05): while last time's homework is still ungraded, it is
+            spelled out in full with what to do — not a truncated line. */}
+        {prominent ? (
+          <View style={{ backgroundColor: colors.infoLight, borderRadius: radius.md, padding: spacing.md, gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Icon name="list" size={16} color={colors.info} />
+              <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 13.5, color: colors.textPrimary }}>{t('homework.banner_title')}</Text>
+            </View>
+            <Text selectable style={{ fontFamily: fonts.regular, fontSize: 14.5, lineHeight: 23, color: colors.textPrimary }} numberOfLines={5}>{due!.body}</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 12, lineHeight: 18, color: colors.textSecondary }}>
+              {t('homework.banner_hint', { n: formatNumber(due!.counts.ungraded ?? 0) })}
+            </Text>
+          </View>
+        ) : null}
+
         {due ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <Icon name="success" size={16} color={colors.successText} />
               <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: colors.textPrimary }}>{t(due.same_session ? 'homework.due_title_same' : 'homework.due_title_short')}</Text>
               <Text style={{ flex: 1, fontFamily: fonts.regular, fontSize: 12.5, color: colors.textTertiary }} numberOfLines={1}>
-                {due.same_session ? '' : due.body}
+                {due.same_session || prominent ? '' : due.body}
               </Text>
               {canEdit && (due.counts.ungraded ?? 0) > 0 ? (
                 <TouchableOpacity onPress={allGood} disabled={rateAll.isPending} activeOpacity={0.85} accessibilityRole="button"
