@@ -187,7 +187,7 @@ export default function PhoneConfirmationsScreen() {
     }
     if (it.scope === 'student') {
       return run(
-        () => requestStudentEdit(it.student_id, { phone, reason: t('staff_ui.phone_edit_student_reason') }),
+        async () => { await requestStudentEdit(it.student_id, { phone, reason: t('staff_ui.phone_edit_student_reason') }); },
         t('staff_ui.phone_edit_sent_student'),
       );
     }
