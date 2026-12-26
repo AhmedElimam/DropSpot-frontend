@@ -30,7 +30,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { reportStudentIncident, flagParentNumber, type IncidentType, type SafetyCategory, type CorrectableBill } from '@/api/students';
 import { askRemovalSms } from '@/components/teacher/askRemovalSms';
 import { terminateEnrollment, transferEnrollment, backfillAttendance, setCyclePosition, setCycleAmount, settleCycleBeforeJoining } from '@/api/enrollments';
-import { reportParentUnreachable, getStudentPerformanceUrl, getEnrollableClasses, reverseStudentPayment, removeStudentFromRoster, requestStudentEdit, collectStudentCharge, type EnrollableClass, type PendingBill, type BackfillDay } from '@/api/students';
+import { reportParentUnreachable, getStudentPerformanceUrl, getEnrollableClasses, reverseStudentPayment, removeStudentFromRoster, requestStudentEdit, guardianOffer, collectStudentCharge, type EnrollableClass, type PendingBill, type BackfillDay } from '@/api/students';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dayLabel, formatDayDate, formatNumber, relationshipLabel } from '@/utils/format';
 import { Surface } from '@/ui/surfaces';
@@ -337,13 +337,36 @@ export function StudentProfile({ id, onClose, sheet = false, initialName, heroGe
     if (!first && !last && !phone) { Alert.alert('', t('student_profile_ui.edit_need_field')); return; }
     if (!isArabicName(first) || !isArabicName(last)) { Alert.alert('', t('auth.name_arabic_only')); return; }
     if (!reason) { Alert.alert('', t('student_profile_ui.edit_need_reason')); return; }
+    const payload = { first_name: first || undefined, last_name: last || undefined, phone: phone || undefined, reason };
+    // Say what the server did — it may have joined a brother's or sister's parent, not filed a request.
+    const done = async (r: { message: string }) => {
+      setEditOpen(false); setEditFirst(''); setEditLast(''); setEditPhone(''); setEditReason('');
+      Alert.alert(t('student_profile_ui.sent_title'), r.message || t('student_profile_ui.edit_sent_body'));
+      await refetch();
+    };
     setEditBusy(true);
     try {
-      await requestStudentEdit(id, { first_name: first || undefined, last_name: last || undefined, phone: phone || undefined, reason });
-      setEditOpen(false); setEditFirst(''); setEditLast(''); setEditPhone(''); setEditReason('');
-      Alert.alert(t('student_profile_ui.sent_title'), t('student_profile_ui.edit_sent_body'));
+      await done(await requestStudentEdit(id, payload));
     } catch (e: any) {
-      Alert.alert(t('student_profile_ui.send_failed_title'), e?.response?.data?.message || t('common.error'));
+      // One phone follows several children here: the number is another child's guardian.
+      // Offer to add them to this child too, instead of a dead end.
+      const offer = guardianOffer(e);
+      if (offer) {
+        Alert.alert(t('student_profile_ui.guardian_offer_title'), offer, [
+          { text: t('student_profile_ui.guardian_offer_check'), style: 'cancel' },
+          {
+            text: t('student_profile_ui.guardian_offer_add'),
+            onPress: async () => {
+              setEditBusy(true);
+              try { await done(await requestStudentEdit(id, { ...payload, add_as_guardian: true })); }
+              catch (e2: any) { Alert.alert(t('student_profile_ui.send_failed_title'), e2?.response?.data?.message || t('common.error')); }
+              finally { setEditBusy(false); }
+            },
+          },
+        ]);
+      } else {
+        Alert.alert(t('student_profile_ui.send_failed_title'), e?.response?.data?.message || t('common.error'));
+      }
     } finally {
       setEditBusy(false);
     }

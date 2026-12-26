@@ -473,12 +473,23 @@ export async function reportParentUnreachable(studentId: string | number): Promi
  * REQUEST a name/phone correction for a student → super-admin review. There is no direct
  * teacher edit (a student is a shared global identity and the phone is a login credential).
  * Send only the field(s) to change; `reason` is required.
+ *
+ * `add_as_guardian`: the number is another child's guardian who looks after this one too
+ * (the server answered 422 with `errors.add_guardian` and the teacher said «ضيفه»).
+ * Returns what the server did, in its own words — it may have joined a sibling's parent.
  */
 export async function requestStudentEdit(
   studentId: string | number,
-  payload: { first_name?: string; last_name?: string; phone?: string; reason: string },
-): Promise<void> {
-  await client.post(`/teacher/students/${studentId}/edit-request`, payload);
+  payload: { first_name?: string; last_name?: string; phone?: string; reason: string; add_as_guardian?: boolean },
+): Promise<{ applied: boolean; message: string }> {
+  const res = await client.post(`/teacher/students/${studentId}/edit-request`, payload);
+  return { applied: !!res.data?.data?.applied, message: String(res.data?.message ?? '') };
+}
+
+/** The server offers to add the number's owner as this child's guardian (422 `errors.add_guardian`). */
+export function guardianOffer(e: any): string | null {
+  const m = e?.response?.status === 422 ? e?.response?.data?.errors?.add_guardian?.[0] : null;
+  return typeof m === 'string' && m ? m : null;
 }
 
 export type IncidentType = 'behavioral' | 'communication' | 'attendance_discipline' | 'other';
